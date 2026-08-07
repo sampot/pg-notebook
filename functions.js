@@ -54,9 +54,19 @@ function computeError(e) {
   return error(e instanceof Error ? e.message : String(e), status, code);
 }
 
+function pickPythonRunner(env) {
+  if (env?.COMPUTE && typeof env.COMPUTE.runPython === "function") {
+    return env.COMPUTE;
+  }
+  if (env?.HOST && typeof env.HOST.runPython === "function") {
+    return env.HOST;
+  }
+  return null;
+}
+
 function requireCompute(env) {
-  const compute = env?.COMPUTE || env?.HOST;
-  if (!compute || typeof compute.runPython !== "function") {
+  const compute = pickPythonRunner(env);
+  if (!compute) {
     throw Object.assign(
       new Error(
         "Python 執行不可用——請準入 compute:python（同意環境能力後再試）"
@@ -140,19 +150,11 @@ export default {
 
     try {
       if (method === "GET" && (path === "/" || path === "/meta")) {
-        const compute = env?.COMPUTE || env?.HOST;
-        const caps =
-          compute && typeof compute.capabilities === "function"
-            ? await compute.capabilities()
-            : [];
-        const hasPython =
-          typeof compute?.runPython === "function" ||
-          (Array.isArray(caps) &&
-            caps.some((c) => c === "compute:python" || c === "runPython"));
+        const runner = pickPythonRunner(env);
         return json({
           ok: true,
           name: "pg-notebook",
-          python: hasPython,
+          python: Boolean(runner),
           allowedPackages: [...ALLOWED_PACKAGES],
           note: "與場殼 Python REPL 共用 Pyodide kernel",
         });
