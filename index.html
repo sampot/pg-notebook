@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="輕量 Python 筆記本：Markdown 與 code cell，經場殼 Pyodide 執行。"
+    />
+    <meta name="sam:capabilities" content="compute:python" />
+    <title>Python 筆記本</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <div class="brand">
+          <strong>Notebook</strong>
+          <input
+            id="title-input"
+            class="title-input"
+            type="text"
+            maxlength="120"
+            aria-label="筆記本標題"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <div class="actions">
+          <button type="button" id="btn-run-all" class="primary">全部執行</button>
+          <button type="button" id="btn-add-code" class="ghost">＋ Code</button>
+          <button type="button" id="btn-add-md" class="ghost">＋ MD</button>
+          <button type="button" id="btn-more" class="ghost" aria-expanded="false" aria-controls="more-menu">
+            更多
+          </button>
+        </div>
+      </header>
+
+      <div id="more-menu" class="more-menu" hidden>
+        <button type="button" id="btn-save" class="menu-item">儲存</button>
+        <button type="button" id="btn-reload" class="menu-item">重新載入</button>
+        <button type="button" id="btn-reset-doc" class="menu-item danger">還原範例</button>
+      </div>
+
+      <p id="status" class="status" role="status"></p>
+      <p id="hint" class="hint" hidden></p>
+
+      <div id="cells" class="cells" aria-label="筆記本內容"></div>
+    </div>
+
+    <div id="confirm" class="confirm" hidden>
+      <div class="confirm-panel" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h2 id="confirm-title">確認</h2>
+        <p id="confirm-body"></p>
+        <div class="confirm-actions">
+          <button type="button" id="confirm-cancel" class="ghost">取消</button>
+          <button type="button" id="confirm-ok" class="danger-solid">確定</button>
+        </div>
+      </div>
+    </div>
+
+    <template id="tpl-cell">
+      <article class="cell" data-kind="">
+        <div class="cell-bar">
+          <span class="cell-label"></span>
+          <div class="cell-actions">
+            <button type="button" class="ghost sm btn-run" title="執行">執行</button>
+            <button type="button" class="ghost sm btn-edit-md" title="編輯" hidden>編輯</button>
+            <button type="button" class="ghost sm btn-preview-md" title="預覽" hidden>預覽</button>
+            <button type="button" class="ghost sm btn-up" title="上移" aria-label="上移">↑</button>
+            <button type="button" class="ghost sm btn-down" title="下移" aria-label="下移">↓</button>
+            <button type="button" class="ghost sm btn-del" title="刪除" aria-label="刪除">刪</button>
+          </div>
+        </div>
+        <div class="cell-body">
+          <textarea class="source" spellcheck="false" autocomplete="off"></textarea>
+          <div class="md-preview" hidden></div>
+        </div>
+        <pre class="output" hidden></pre>
+      </article>
+    </template>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
