@@ -151,10 +151,24 @@ export default {
     try {
       if (method === "GET" && (path === "/" || path === "/meta")) {
         const runner = pickPythonRunner(env);
+        const computeCaps =
+          env?.COMPUTE && typeof env.COMPUTE.capabilities === "function"
+            ? await env.COMPUTE.capabilities()
+            : [];
+        const hostCaps =
+          env?.HOST && typeof env.HOST.listAdmittedScopes === "function"
+            ? await env.HOST.listAdmittedScopes()
+            : env?.HOST && typeof env.HOST.capabilities === "function"
+              ? await env.HOST.capabilities()
+              : [];
         return json({
           ok: true,
           name: "pg-notebook",
           python: Boolean(runner),
+          hasCompute: Boolean(env?.COMPUTE),
+          hasHost: Boolean(env?.HOST),
+          computeCapabilities: computeCaps,
+          hostScopesOrMethods: hostCaps,
           allowedPackages: [...ALLOWED_PACKAGES],
           note: "與場殼 Python REPL 共用 Pyodide kernel",
         });

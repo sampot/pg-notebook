@@ -341,7 +341,7 @@ async function load() {
     const meta = await api("/api/meta");
     if (!meta.python) {
       setHint(
-        "尚未準入 compute:python——仍可編輯與儲存；執行 Python 前請在場殼同意環境能力。"
+        "尚未準入 compute:python——仍可編輯與儲存。請在場殼對話框按「同意準入」；若已同意仍失敗，重新整理後再試。"
       );
     } else {
       setHint("與場殼 Python REPL 共用 Pyodide kernel（變數會互通）。");
