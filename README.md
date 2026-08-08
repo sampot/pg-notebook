@@ -1,11 +1,29 @@
 # pg-notebook
 
-**Python 筆記本**：Markdown ＋ code cell 的輕量文件；在 [Playgrounds](https://play.samkuo.me/) 經場殼 **Pyodide**（`compute:python`／`env.COMPUTE.runPython`）執行。
+**Python 筆記本**（以 **nbformat 4／`.ipynb` 相容**為目標）：Markdown＋code cell；在 [Playgrounds](https://play.samkuo.me/) 經場殼 **Pyodide**（`compute:python`）執行。
 
-- **不是**完整 Jupyter（無 `.ipynb` 權威、無 kernel 協定）。
-- 與下方 **Python REPL 共用同一個 Pyodide kernel**（變數互通）。
-- 允許套件：`numpy`／`pandas`／`scipy`／`matplotlib`（場殼白名單）。
-- 文件持久化：`env.KV`（鍵 `notebook:v1`）；範例種子為根目錄 `notebook.json`。
+## 對齊 Jupyter 的部分
+
+| 操作／指令 | 支援 |
+| --- | --- |
+| 文件格式 | 讀寫 **`.ipynb`**（nbformat 4）；下載／開啟 |
+| `Shift+Enter` | 執行並往下一格 |
+| `Ctrl/Cmd+Enter` | 執行（停在本格） |
+| Esc／Enter | 指令模式／編輯模式 |
+| `Y`／`M` | code／markdown |
+| `A`／`B` | 上方／下方插入 code cell |
+| `In [n]`／`Out[n]` | 有 |
+| `%pip install …` | 映射到場殼允許套件 |
+| Restart Kernel | 清空共用 Pyodide 全域（與 dock REPL 共用） |
+| Run All | 有 |
+
+## 刻意不做（或僅部分）
+
+- 完整 JupyterLab／經典 Notebook 伺服器、ipywidgets、完整 IPython magics
+- 站端 Python kernel（一律瀏覽器 Pyodide）
+- JavaScript cells（本刀不做）
+
+與下方 **Python REPL 共用同一個 Pyodide kernel**（變數互通）。允許套件：`numpy`／`pandas`／`scipy`／`matplotlib`。
 
 ## 一鍵開
 
@@ -23,7 +41,7 @@ https://play.samkuo.me/?open=sampot/pg-notebook&name=Python 筆記本
 npx --yes serve .
 ```
 
-本機可編輯 UI；執行 Python 需在遊樂場內（functions → 場殼 compute）。
+本機可編輯／匯入 `.ipynb`；執行需在遊樂場內。
 
 ## License
 

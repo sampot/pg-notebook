@@ -1,9 +1,10 @@
 /**
- * pg-notebook → env.COMPUTE.runPython（compute:python）＋ env.KV 存文件。
+ * pg-notebook → env.COMPUTE.runPython（compute:python）＋ env.KV 存 .ipynb。
  */
 
-const NOTEBOOK_KV_KEY = "notebook:v1";
-const DEFAULT_NOTEBOOK_PATH = "notebook.json";
+const NOTEBOOK_KV_KEY = "notebook:ipynb";
+const NOTEBOOK_KV_LEGACY = "notebook:v1";
+const DEFAULT_NOTEBOOK_PATH = "notebook.ipynb";
 
 const ALLOWED_PACKAGES = new Set([
   "numpy",
@@ -11,6 +12,18 @@ const ALLOWED_PACKAGES = new Set([
   "scipy",
   "matplotlib",
 ]);
+
+const KERNEL_RESET_CODE = `
+# Best-effort kernel clear (shared Pyodide with dock REPL)
+_keep = {
+    "__name__", "__doc__", "__package__", "__loader__", "__spec__",
+    "__builtins__", "In", "Out", "get_ipython",
+}
+for _k in list(globals()):
+    if _k not in _keep and not _k.startswith("_"):
+        del globals()[_k]
+del _k, _keep
+`.trim();
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -100,43 +113,41 @@ function normalizePackages(raw) {
   return out;
 }
 
-function isNotebookDoc(value) {
+function isIpynb(value) {
+  return (
+    value &&
+    typeof value === "object" &&
+    Number(value.nbformat) === 4 &&
+    Array.isArray(value.cells)
+  );
+}
+
+function isLegacyV1(value) {
   return (
     value &&
     typeof value === "object" &&
     Number(value.version) === 1 &&
-    typeof value.title === "string" &&
     Array.isArray(value.cells)
   );
 }
 
 async function loadDefaultNotebook(env) {
-  // Seed file shipped with the SAM (same-sandbox FS via canvas snapshot is not
-  // readable from functions). Prefer KV; UI also ships a fetch fallback.
   if (env?.KV && typeof env.KV.get === "function") {
-    const raw = await env.KV.get(NOTEBOOK_KV_KEY);
-    if (raw) {
+    for (const key of [NOTEBOOK_KV_KEY, NOTEBOOK_KV_LEGACY]) {
+      const raw = await env.KV.get(key);
+      if (!raw) continue;
       try {
         const parsed = JSON.parse(raw);
-        if (isNotebookDoc(parsed)) return { doc: parsed, source: "kv" };
+        if (isIpynb(parsed) || isLegacyV1(parsed)) {
+          return { doc: parsed, source: "kv", key };
+        }
       } catch {
-        /* ignore corrupt */
+        /* ignore */
       }
     }
   }
   return {
-    doc: {
-      version: 1,
-      title: "未命名筆記本",
-      cells: [
-        {
-          id: "c1",
-          kind: "md",
-          source: "# 未命名筆記本\n\n新增 Markdown 或 Python cell 開始寫。",
-        },
-        { id: "c2", kind: "code", source: "print(1 + 1)" },
-      ],
-    },
+    doc: null,
     source: "default",
     seedHint: DEFAULT_NOTEBOOK_PATH,
   };
@@ -151,26 +162,21 @@ export default {
     try {
       if (method === "GET" && (path === "/" || path === "/meta")) {
         const runner = pickPythonRunner(env);
-        const computeCaps =
-          env?.COMPUTE && typeof env.COMPUTE.capabilities === "function"
-            ? await env.COMPUTE.capabilities()
-            : [];
-        const hostCaps =
-          env?.HOST && typeof env.HOST.listAdmittedScopes === "function"
-            ? await env.HOST.listAdmittedScopes()
-            : env?.HOST && typeof env.HOST.capabilities === "function"
-              ? await env.HOST.capabilities()
-              : [];
         return json({
           ok: true,
           name: "pg-notebook",
+          format: "nbformat4",
           python: Boolean(runner),
           hasCompute: Boolean(env?.COMPUTE),
           hasHost: Boolean(env?.HOST),
-          computeCapabilities: computeCaps,
-          hostScopesOrMethods: hostCaps,
           allowedPackages: [...ALLOWED_PACKAGES],
-          note: "與場殼 Python REPL 共用 Pyodide kernel",
+          shortcuts: [
+            "Shift+Enter 執行並往下",
+            "Ctrl/Cmd+Enter 執行",
+            "Esc 離開編輯",
+          ],
+          magics: ["%pip install …"],
+          note: "nbformat 4／.ipynb 相容；與場殼 Python REPL 共用 Pyodide kernel",
         });
       }
 
@@ -181,19 +187,19 @@ export default {
 
       if (method === "PUT" && path === "/notebook") {
         const body = await readJson(request);
-        if (!isNotebookDoc(body?.doc ?? body)) {
-          return error("無效的 notebook 文件（需 version:1、title、cells）");
+        const doc = body?.doc ?? body;
+        if (!isIpynb(doc) && !isLegacyV1(doc)) {
+          return error("無效的筆記本（需 nbformat 4 或 legacy version:1）");
         }
-        const doc = body.doc ?? body;
         if (!env?.KV || typeof env.KV.put !== "function") {
           return error("env.KV 不可用，無法持久化", 503, "kv_unavailable");
         }
         const text = JSON.stringify(doc);
-        if (text.length > 1_500_000) {
+        if (text.length > 2_500_000) {
           return error("筆記本過大", 413, "too_large");
         }
         await env.KV.put(NOTEBOOK_KV_KEY, text);
-        return json({ ok: true, bytes: text.length });
+        return json({ ok: true, bytes: text.length, format: "nbformat4" });
       }
 
       if (method === "POST" && path === "/run") {
@@ -226,6 +232,15 @@ export default {
           result: result?.result,
           packages: result?.packages ?? packages,
           pyodideVersion: result?.pyodideVersion,
+        });
+      }
+
+      if (method === "POST" && path === "/kernel/restart") {
+        const compute = requireCompute(env);
+        await compute.runPython({ code: KERNEL_RESET_CODE, timeoutMs: 30_000 });
+        return json({
+          ok: true,
+          note: "已嘗試清空使用者全域（與 dock Python REPL 共用同一 kernel）",
         });
       }
 

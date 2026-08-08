@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
-      content="輕量 Python 筆記本：Markdown 與 code cell，經場殼 Pyodide 執行。"
+      content="nbformat 4／.ipynb 相容 Python 筆記本；經場殼 Pyodide 執行。"
     />
     <meta name="sam:capabilities" content="compute:python" />
     <title>Python 筆記本</title>
@@ -28,10 +28,22 @@
           />
         </div>
         <div class="actions">
-          <button type="button" id="btn-run-all" class="primary">全部執行</button>
-          <button type="button" id="btn-add-code" class="ghost">＋ Code</button>
-          <button type="button" id="btn-add-md" class="ghost">＋ MD</button>
-          <button type="button" id="btn-more" class="ghost" aria-expanded="false" aria-controls="more-menu">
+          <button type="button" id="btn-run-all" class="primary" title="Run All">
+            Run All
+          </button>
+          <button type="button" id="btn-add-code" class="ghost" title="Insert code cell">
+            ＋ Code
+          </button>
+          <button type="button" id="btn-add-md" class="ghost" title="Insert markdown cell">
+            ＋ Markdown
+          </button>
+          <button
+            type="button"
+            id="btn-more"
+            class="ghost"
+            aria-expanded="false"
+            aria-controls="more-menu"
+          >
             更多
           </button>
         </div>
@@ -40,17 +52,35 @@
       <div id="more-menu" class="more-menu" hidden>
         <button type="button" id="btn-save" class="menu-item">儲存</button>
         <button type="button" id="btn-reload" class="menu-item">重新載入</button>
+        <button type="button" id="btn-download" class="menu-item">下載 .ipynb</button>
+        <label class="menu-item file-label">
+          開啟 .ipynb
+          <input id="file-import" type="file" accept=".ipynb,application/json" hidden />
+        </label>
+        <button type="button" id="btn-restart" class="menu-item">Restart Kernel</button>
         <button type="button" id="btn-reset-doc" class="menu-item danger">還原範例</button>
       </div>
 
       <p id="status" class="status" role="status"></p>
       <p id="hint" class="hint" hidden></p>
+      <p class="kbd-hint">
+        <kbd>Shift</kbd>+<kbd>Enter</kbd> 執行並往下 ·
+        <kbd>Ctrl</kbd>+<kbd>Enter</kbd> 執行 ·
+        <kbd>Esc</kbd> 指令模式 ·
+        <kbd>Enter</kbd> 編輯 ·
+        <kbd>Y</kbd>/<kbd>M</kbd> code／markdown
+      </p>
 
       <div id="cells" class="cells" aria-label="筆記本內容"></div>
     </div>
 
     <div id="confirm" class="confirm" hidden>
-      <div class="confirm-panel" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div
+        class="confirm-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+      >
         <h2 id="confirm-title">確認</h2>
         <p id="confirm-body"></p>
         <div class="confirm-actions">
@@ -61,23 +91,42 @@
     </div>
 
     <template id="tpl-cell">
-      <article class="cell" data-kind="">
+      <article class="cell" data-kind="" tabindex="0">
         <div class="cell-bar">
+          <span class="cell-prompt"></span>
           <span class="cell-label"></span>
           <div class="cell-actions">
-            <button type="button" class="ghost sm btn-run" title="執行">執行</button>
-            <button type="button" class="ghost sm btn-edit-md" title="編輯" hidden>編輯</button>
-            <button type="button" class="ghost sm btn-preview-md" title="預覽" hidden>預覽</button>
-            <button type="button" class="ghost sm btn-up" title="上移" aria-label="上移">↑</button>
-            <button type="button" class="ghost sm btn-down" title="下移" aria-label="下移">↓</button>
-            <button type="button" class="ghost sm btn-del" title="刪除" aria-label="刪除">刪</button>
+            <button type="button" class="ghost sm btn-run" title="Run (Shift+Enter)">
+              Run
+            </button>
+            <button type="button" class="ghost sm btn-type" title="Toggle code／markdown">
+              Type
+            </button>
+            <button type="button" class="ghost sm btn-edit-md" title="Edit" hidden>
+              Edit
+            </button>
+            <button type="button" class="ghost sm btn-preview-md" title="Preview" hidden>
+              Preview
+            </button>
+            <button type="button" class="ghost sm btn-up" title="上移" aria-label="上移">
+              ↑
+            </button>
+            <button type="button" class="ghost sm btn-down" title="下移" aria-label="下移">
+              ↓
+            </button>
+            <button type="button" class="ghost sm btn-del" title="刪除" aria-label="刪除">
+              刪
+            </button>
           </div>
         </div>
         <div class="cell-body">
           <textarea class="source" spellcheck="false" autocomplete="off"></textarea>
           <div class="md-preview" hidden></div>
         </div>
-        <pre class="output" hidden></pre>
+        <div class="output-wrap" hidden>
+          <span class="out-prompt"></span>
+          <pre class="output"></pre>
+        </div>
       </article>
     </template>
 
