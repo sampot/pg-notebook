@@ -277,8 +277,7 @@ export function stripSupportedMagics(source) {
       continue;
     }
     if (trimmed.startsWith("%matplotlib")) {
-      // Pyodide／host path: no-op (inline outputs via text／future image path)
-      messages.push("%matplotlib 已略過（瀏覽器 Pyodide）");
+      // Figures are captured as PNG after each run (Agg); magic is a no-op.
       continue;
     }
     if (trimmed.startsWith("%%")) {
@@ -295,7 +294,7 @@ export function stripSupportedMagics(source) {
   return { code: kept.join("\n"), packages, messages };
 }
 
-/** Build nbformat outputs from a runPython result. */
+/** Build nbformat outputs from a runPython result (+ optional PNG base64 list). */
 export function outputsFromRunResult(data, execution_count) {
   const outputs = [];
   if (data?.error) {
@@ -321,6 +320,18 @@ export function outputsFromRunResult(data, execution_count) {
       text: sourceToLines(data.stderr.endsWith("\n") ? data.stderr : `${data.stderr}\n`),
     });
   }
+  const images = Array.isArray(data?.images) ? data.images : [];
+  for (const b64 of images) {
+    if (typeof b64 !== "string" || !b64.trim()) continue;
+    outputs.push({
+      output_type: "display_data",
+      data: {
+        "image/png": b64.replace(/\s+/gu, ""),
+        "text/plain": sourceToLines("<Figure>\n"),
+      },
+      metadata: {},
+    });
+  }
   if (data?.result != null && data.result !== "") {
     outputs.push({
       output_type: "execute_result",
@@ -332,6 +343,25 @@ export function outputsFromRunResult(data, execution_count) {
   return outputs;
 }
 
+/** Whether outputs contain anything to show (text or image). */
+export function outputsNonEmpty(outputs) {
+  if (!Array.isArray(outputs) || !outputs.length) return false;
+  for (const o of outputs) {
+    if (!o || typeof o !== "object") continue;
+    if (o.output_type === "display_data" && o.data?.["image/png"]) return true;
+    if (o.output_type === "stream" && sourceToString(o.text).trim()) return true;
+    if (
+      (o.output_type === "execute_result" || o.output_type === "display_data") &&
+      sourceToString(o.data?.["text/plain"]).trim() &&
+      sourceToString(o.data?.["text/plain"]).trim() !== "<Figure>"
+    ) {
+      return true;
+    }
+    if (o.output_type === "error") return true;
+  }
+  return false;
+}
+
 export function formatOutputsText(outputs) {
   if (!Array.isArray(outputs) || !outputs.length) return "";
   const parts = [];
@@ -339,13 +369,48 @@ export function formatOutputsText(outputs) {
     if (!o || typeof o !== "object") continue;
     if (o.output_type === "stream") {
       parts.push(sourceToString(o.text).replace(/\n$/u, ""));
-    } else if (o.output_type === "execute_result" || o.output_type === "display_data") {
+    } else if (o.output_type === "execute_result") {
       const plain = o.data?.["text/plain"];
       parts.push(sourceToString(plain).replace(/\n$/u, ""));
+    } else if (o.output_type === "display_data") {
+      if (o.data?.["image/png"]) continue;
+      const plain = o.data?.["text/plain"];
+      const t = sourceToString(plain).replace(/\n$/u, "");
+      if (t && t !== "<Figure>") parts.push(t);
     } else if (o.output_type === "error") {
       const tb = Array.isArray(o.traceback) ? o.traceback.join("\n") : "";
       parts.push(tb || `${o.ename || "Error"}: ${o.evalue || ""}`);
     }
   }
-  return parts.filter(Boolean).join("\n") || "(無輸出)";
+  return parts.filter(Boolean).join("\n");
+}
+
+/** Render nbformat outputs into a container (text + PNG). */
+export function renderOutputsHtml(outputs, outputPre, mediaHost) {
+  outputPre.textContent = "";
+  mediaHost.replaceChildren();
+  if (!Array.isArray(outputs)) return;
+
+  const textBits = [];
+  for (const o of outputs) {
+    if (!o || typeof o !== "object") continue;
+    if (o.output_type === "stream") {
+      textBits.push(sourceToString(o.text).replace(/\n$/u, ""));
+    } else if (o.output_type === "execute_result") {
+      textBits.push(sourceToString(o.data?.["text/plain"]).replace(/\n$/u, ""));
+    } else if (o.output_type === "error") {
+      const tb = Array.isArray(o.traceback) ? o.traceback.join("\n") : "";
+      textBits.push(tb || `${o.ename || "Error"}: ${o.evalue || ""}`);
+      outputPre.classList.add("err");
+    } else if (o.output_type === "display_data" && o.data?.["image/png"]) {
+      const img = document.createElement("img");
+      img.className = "plot";
+      img.alt = "matplotlib figure";
+      img.src = `data:image/png;base64,${String(o.data["image/png"]).replace(/\s+/gu, "")}`;
+      mediaHost.appendChild(img);
+    }
+  }
+  const text = textBits.filter(Boolean).join("\n");
+  if (text) outputPre.textContent = text;
+  else if (!mediaHost.childNodes.length) outputPre.textContent = "";
 }

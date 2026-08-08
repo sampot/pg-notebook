@@ -14,6 +14,8 @@
 | `A`／`B` | 上方／下方插入 code cell |
 | `In [n]`／`Out[n]` | 有 |
 | `%pip install …` | 映射到場殼允許套件 |
+| matplotlib 圖 | 執行後擷取 open figures → PNG `display_data`（inline） |
+| `%matplotlib` | 無操作（一律 Agg＋自動擷圖） |
 | Restart Kernel | 清空共用 Pyodide 全域（與 dock REPL 共用） |
 | Run All | 有 |
 
@@ -22,6 +24,7 @@
 - 完整 JupyterLab／經典 Notebook 伺服器、ipywidgets、完整 IPython magics
 - 站端 Python kernel（一律瀏覽器 Pyodide）
 - JavaScript cells（本刀不做）
+- 互動後端（Tk／Qt）；僅靜態 PNG
 
 與下方 **Python REPL 共用同一個 Pyodide kernel**（變數互通）。允許套件：`numpy`／`pandas`／`scipy`／`matplotlib`。
 

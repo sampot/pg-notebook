@@ -3,11 +3,12 @@ import {
   cellSource,
   cloneNotebook,
   emptyNotebook,
-  formatOutputsText,
   getTitle,
   newId,
   normalizeNotebook,
   outputsFromRunResult,
+  outputsNonEmpty,
+  renderOutputsHtml,
   setCellSource,
   setTitle,
   stripSupportedMagics,
@@ -179,6 +180,9 @@ function render() {
     );
     const outPromptEl = node.querySelector(".out-prompt");
     const output = /** @type {HTMLElement} */ (node.querySelector(".output"));
+    const media = /** @type {HTMLElement} */ (
+      node.querySelector(".output-media")
+    );
     const btnRun = /** @type {HTMLButtonElement} */ (
       node.querySelector(".btn-run")
     );
@@ -212,15 +216,16 @@ function render() {
       btnEditMd.hidden = true;
       btnPreviewMd.hidden = true;
       mdPreview.hidden = true;
-      const text = formatOutputsText(cell.outputs);
       const hasErr = (cell.outputs || []).some((o) => o?.output_type === "error");
-      if (text) {
+      if (outputsNonEmpty(cell.outputs)) {
         outWrap.hidden = false;
         outPromptEl.textContent = outPrompt(cell);
-        output.textContent = text;
         output.classList.toggle("err", hasErr);
+        renderOutputsHtml(cell.outputs, output, media);
       } else {
         outWrap.hidden = true;
+        output.textContent = "";
+        media.replaceChildren();
       }
     }
 
@@ -403,6 +408,7 @@ async function runCell(id, { quiet = false, advance = false } = {}) {
             .join("\n"),
           stderr: data.stderr,
           result: data.result,
+          images: data.images,
         },
         execCounter
       );
@@ -422,6 +428,7 @@ async function runCell(id, { quiet = false, advance = false } = {}) {
           stdout: prefix + (data.stdout || ""),
           stderr: data.stderr,
           result: data.result,
+          images: data.images,
         },
         execCounter
       );

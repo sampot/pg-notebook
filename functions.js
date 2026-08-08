@@ -25,6 +25,51 @@ for _k in list(globals()):
 del _k, _keep
 `.trim();
 
+/** Ensure Agg before user code so figures can be saved as PNG. */
+const MPL_PRELUDE = `
+try:
+    import matplotlib as _pg_nb_mpl
+    _pg_nb_mpl.use("AGG")
+except Exception:
+    pass
+`.trim();
+
+/** After user cell: export open figures as base64 PNG list (JSON last expr). */
+const MPL_CAPTURE_CODE = `
+import json as _pg_nb_json
+import base64 as _pg_nb_b64
+import io as _pg_nb_io
+_pg_nb_figs = []
+try:
+    import matplotlib.pyplot as _pg_nb_plt
+    for _pg_nb_num in list(_pg_nb_plt.get_fignums()):
+        _pg_nb_fig = _pg_nb_plt.figure(_pg_nb_num)
+        _pg_nb_buf = _pg_nb_io.BytesIO()
+        _pg_nb_fig.savefig(
+            _pg_nb_buf, format="png", bbox_inches="tight", dpi=120
+        )
+        _pg_nb_figs.append(_pg_nb_b64.b64encode(_pg_nb_buf.getvalue()).decode("ascii"))
+        _pg_nb_plt.close(_pg_nb_fig)
+except Exception:
+    pass
+_pg_nb_json.dumps(_pg_nb_figs)
+`.trim();
+
+function codeMentionsMatplotlib(code) {
+  return /\bmatplotlib\b|\bpyplot\b|\bplt\s*\./u.test(String(code || ""));
+}
+
+function parseFigureList(resultStr) {
+  if (typeof resultStr !== "string" || !resultStr.trim()) return [];
+  try {
+    const parsed = JSON.parse(resultStr.trim());
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((x) => typeof x === "string" && /^[A-Za-z0-9+/=\s]+$/u.test(x));
+  } catch {
+    return [];
+  }
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -215,21 +260,40 @@ export default {
         } catch (e) {
           return computeError(e);
         }
+        const wantMpl =
+          packages.includes("matplotlib") || codeMentionsMatplotlib(code);
+        if (wantMpl && !packages.includes("matplotlib")) {
+          packages = [...packages, "matplotlib"];
+        }
         const timeoutMs =
           typeof body?.timeoutMs === "number" && Number.isFinite(body.timeoutMs)
             ? body.timeoutMs
             : undefined;
         const compute = requireCompute(env);
+        const runCode = wantMpl ? `${MPL_PRELUDE}\n${code}` : code;
         const result = await compute.runPython({
-          code,
+          code: runCode,
           packages: packages.length ? packages : undefined,
           timeoutMs,
         });
+        let images = [];
+        if (wantMpl) {
+          try {
+            const cap = await compute.runPython({
+              code: MPL_CAPTURE_CODE,
+              timeoutMs: Math.min(timeoutMs ?? 30_000, 60_000),
+            });
+            images = parseFigureList(cap?.result);
+          } catch {
+            images = [];
+          }
+        }
         return json({
           ok: true,
           stdout: result?.stdout ?? "",
           stderr: result?.stderr ?? "",
           result: result?.result,
+          images,
           packages: result?.packages ?? packages,
           pyodideVersion: result?.pyodideVersion,
         });

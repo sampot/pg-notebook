@@ -381,6 +381,13 @@ button.danger-solid {
   align-items: start;
 }
 
+.output-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
 .output {
   margin: 0;
   font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
@@ -391,8 +398,26 @@ button.danger-solid {
   overflow: auto;
 }
 
+.output:empty {
+  display: none;
+}
+
 .output.err {
   color: var(--danger);
+}
+
+.output-media {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.output-media .plot {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.35rem;
+  background: #fff;
 }
 
 .cell.running {
